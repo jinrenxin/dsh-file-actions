@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+### 中文
+
+- 修复 DSH 0.2.3-alpha.3 及更新版本上「打开文件」「在编辑器中打开」「打开方式」消失，打开与定位无效的问题。DSH 把原生文件操作移到了新接口，插件现在按当前宿主实际提供的接口调用，旧宿主不受影响。
+- DSH 0.2.2 起，右键菜单并入 DSH 自己的操作：「在侧边栏打开」「在浮窗中打开」「使用默认应用打开」「在文件夹显示」「下载」「另存为…」，0.2.3-alpha.4 起还有「添加到对话」。与插件原有行含义相同的只保留一条，不再重复；「引用片段到输入框」插入的是引用行，与「添加到对话」不是一回事，两者并存。
+- 带行号的引用选「在侧边栏打开」，侧栏直接停在引用的那一行。
+- 默认应用正好是推荐编辑器时，不再出现两条打开同一应用的行。
+- 菜单会先等 DSH 的行一小会儿（至多 120 毫秒），常规情况下打开即是完整菜单，不再先出一版再补上两行。DSH 较慢或查询失败时，插件自己的行照常先出；关闭菜单会取消未完成的查询。
+- 持续回归覆盖 DSH 0.2.2-rc.5、0.2.3-alpha.4 和 0.3.0-rc.1。宿主套件改为读取宿主源码里声明的接口和菜单项，接口再次迁移会在发布前报错。
+
+### English
+
+- Fix Open file, Open in editor and Open with disappearing, with open and reveal doing nothing, on DSH 0.2.3-alpha.3 and newer. The Host moved its native file operations to a new interface; the plugin now calls whichever interface the current Host provides, and earlier hosts are unaffected.
+- On DSH 0.2.2 and newer, the menu includes the Host's own actions: Open in sidebar, Open in floating panel, Open in the default application, Show in folder, Download and Save as, plus Add to chat from 0.2.3-alpha.4. A Host row that means the same as a plugin row takes its place, so nothing appears twice. Quote excerpt in draft inserts the cited lines, which Add to chat does not, so both stay.
+- Open in sidebar lands on the cited line when the reference has one.
+- When the default application is also the suggested editor, the menu no longer shows two rows that open the same application.
+- The menu waits briefly for DSH's rows (at most 120 ms), so it usually opens complete instead of gaining rows a moment later. When DSH is slow or its lookup fails, the plugin's own rows come first as before; closing the menu cancels a lookup in flight.
+- Continuous checks cover DSH 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-rc.1. The host suite now reads the interfaces and menu actions the pinned Host declares, so the next move fails before a release.
+
+## 0.2.0 — 2026-12-10
+
+### 中文
+
+- 右键带行号的文件引用，可把指定行、路径和行号加入当前输入框。也可以先「查看引用上下文」，确认后再加入草稿。草稿原有内容会保留。
+- 在提供原生文件引用接口的宿主上，右键工作区文件可插入文件引用。DSH 0.2.3-alpha.4 支持这项操作。
+- 右侧会话中的文件路径按该会话工作区解析。两个会话有同名文件时，右键会指向正确的文件。
+- 项目和反馈入口移到设置页顶部。持续回归覆盖 DSH 0.2.2-rc.5 和 0.2.3-alpha.4，旧宿主可单独运行兼容检查。
+
+### English
+
+- Right-click a file reference with line numbers to quote the cited lines and their source in the active draft. The preview can insert the same quote after you review it. Existing draft text stays in place.
+- Right-click a workspace file to insert a file reference on hosts with the native file insertion API. DSH 0.2.3-alpha.4 supports this action.
+- File paths in a side conversation resolve in that conversation's workspace, including when the main conversation has a file with the same name.
+- Project and feedback links are at the top of settings. Continuous checks cover DSH 0.2.2-rc.5 and 0.2.3-alpha.4. Legacy hosts have an on-demand workflow.
+
+## 0.1.25 — 2026-12-02
+
+### 中文
+
+- 支持 DSH 0.2.3-alpha.3。在文档预览标题上右键，可以直接操作预览所属会话的文件。
+- 相对引用由会话文件服务解析。切换工作目录后重新定位文件，文件的首选应用可以从相对引用保存。
+
+### English
+
+- Support DSH 0.2.3-alpha.3. Right-click a document preview title to open file actions in the session that owns the preview.
+- Resolve relative references through the session file service. Resolve them again after a working-directory change and save preferred apps from relative references.
+
+## 0.1.24 — 2026-11-21
+
+### 中文
+
+- 兼容验证扩展到 DSH **0.2.2-rc.5**（`9c2670d3`），CI 矩阵同步加入该版本；桌面与 Web 客户端行为保持兼容。
+- 视频预览不再被图片的 8 MiB 上限拦掉：56 MB 的 1080p 成片照样出首帧。图片仍是一次
+  8 MiB 读；能解码的容器（mp4/m4v/mov/webm/ogv，与浏览器预览同一张清单）按宿主 2 MiB
+  的窗口分块读到 64 MiB，缓存里只留解码后的那一帧；mkv/avi 这类容器不再白读——`<video>`
+  本来就给不出帧。
+- 换到别的文件时中止还在进行的视频读取，不再为一个已经关掉的菜单把整段视频读进内存。
+- 没有可用缩略图时，预览块收成一行 34px 的灰字，不再画一块约 120px 的空面板；加载中仍
+  保留占位，菜单不会在指针下突然长高。
+
+### English
+
+- Extend verified host compatibility to DSH **0.2.2-rc.5** (`9c2670d3`) and add it to the CI matrix; Desktop and Web client behavior remains compatible.
+- A video preview no longer loses to the 8 MiB image cap: a 56 MB 1080p clip still yields its
+  first frame. Images keep one 8 MiB read; a decodable container (mp4/m4v/mov/webm/ogv, the same
+  list the browser preview trusts) is read in the Host's 2 MiB windows up to 64 MiB, and only the
+  decoded frame stays cached. MKV/AVI containers are not read at all: `<video>` yields no frame
+  from them, so pulling the whole clip would be pure waste.
+- Moving to another file abandons the video read in flight instead of pulling a whole clip into
+  memory for a menu that is already gone.
+- With nothing to show, the preview block collapses to one 34px line instead of painting a
+  ~120px empty panel; loading still reserves the frame so the menu never grows under the pointer.
+
 ## 0.1.23 — 2026-11-17
 
 ### 中文

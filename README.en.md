@@ -2,7 +2,7 @@
 
 **Copy code with its source. Keep working from delivered files.**
 
-[中文](README.md) · [npm · 0.1.23](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.1.23) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [npm · 0.3.0](https://www.npmjs.com/package/@jidekaixin2dian/dsh-file-actions/v/0.3.0) · [Marketplace](https://awesome-dsh-plugin.com/p/jidekaixin2dian/dsh-file-actions/) · [Download](https://github.com/jidekaixin2dian/dsh-file-actions/releases/latest) · [Changelog](CHANGELOG.md)
 
 File Actions adds file and link actions to DeepSeek Harness (DSH) conversations. Right-click a code reference, delivery card or image to continue from what the agent has shown you.
 
@@ -17,11 +17,17 @@ File Actions adds file and link actions to DeepSeek Harness (DSH) conversations.
 
 Right-click a reference such as `src/app.ts:42:7` or `notes.md#L42-L48` to preview its context. Copy the excerpt with its source, or copy just the referenced lines.
 
+Choose **Quote excerpt in draft** in the menu or preview to add the same lines and their source to the current draft. You can still copy excerpts larger than 16 KiB.
+
+A reference with line numbers can also be opened with **Open in sidebar**, which lands on the cited line, or with **Open in floating panel**, which keeps the file beside the conversation. DSH provides both from 0.2.2.
+
 ![Reference context and copying an excerpt with its source](assets/preview-reference.png)
 
 ## Keep working from delivered files
 
 Open a file's conversation reference or changed-file card menu to choose an application, reveal the file, or copy its path, name or text. Save a preferred application for each file type.
+
+On DSH 0.2.2 and newer the menu also carries DSH's own actions: Open in sidebar, Open in default application, Show in folder, Download and Save as, plus Add to chat from 0.2.3-alpha.4. A row that means the same as one of the plugin's is kept once, as DSH's row. Quote excerpt in draft inserts the cited lines, which Add to chat does not, so both stay.
 
 ![File menu with associated applications and preferences](assets/preview-apps.png)
 
@@ -39,7 +45,7 @@ Choose the full or compact menu, set the number of surrounding context lines, an
 
 ## Install and update
 
-Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH rc.2 / rc.3 / rc.4 / rc.5 / 0.2.2-alpha.3 / 0.2.2-rc.1.
+Requires **DSH >=0.2.1-rc.2 and Node >=24**. CI verifies DSH 0.2.2-rc.5, 0.2.3-alpha.4 and 0.3.0-rc.1.
 
 Search for **dsh-file-actions** in the marketplace and verify author **jidekaixin2dian**. Existing users can check updates under installed plugins. Catalog and registry mirrors may take time to refresh.
 
@@ -91,19 +97,22 @@ Open **File Actions** in the DSH settings sidebar (**文件操作** in Chinese);
 
 Changes take effect immediately and persist in this browser or Desktop client. Resetting menu and preview defaults retains preferred applications. Preferences do not change system defaults or sync automatically to other clients.
 
-Use **Project and feedback** at the bottom of settings to visit this plugin's GitHub repository or report an issue. Ideas and suggestions are welcome.
+Open the GitHub project or report an issue using the links at the top of settings.
 
 ## Boundaries
 
 - File operations use official DSH APIs and path authorization. Application lists depend on system associations; the plugin does not repair registry entries.
-- **dsh-mobile gateway pages** are identified solely by the exact page marker `<meta name="dsh-mobile-gateway" content="authenticated">`. These pages hide every action that opens or reveals files on the host computer, including default/editor/preferred applications, Open with, folder opening, and the Open file button in the reference context dialog. Application association queries are also skipped. Client-side copying, reference context, image/video previews, browser opening, Save as and link actions retain their existing file-type, full/compact menu, size and authorization limits. Pages without this marker retain their existing behavior; detection does not use the address, UA or `isLoopback`.
+- **dsh-mobile gateway pages** are identified solely by the exact marker `<meta name="dsh-mobile-gateway" content="authenticated">`. The plugin menu and reference context dialog hide desktop open, Open with, folder opening and reveal actions, including matching DSH rows from the unified menu, and skip the plugin's application association queries. DSH sidebar and floating panels, draft references, copy, preview, browser opening and downloads keep their existing conditions. Links opened externally use the visitor's browser. Pages without this marker are unchanged; detection does not use the address, UA or `isLoopback`.
 - Copying contents or referenced lines requires **valid UTF-8 and a file no larger than 2 MiB**. Referenced lines are copied in full, retaining internal line endings; column numbers do not trim the text. Copies outside the workspace require explicit confirmation; unavailable confirmation cancels the read.
 - Save and browser previews read up to **64 MiB** and stop on inconsistent chunks. This is not an atomic filesystem snapshot.
 - HTML / SVG previews block scripts and external resources by default. Enable scripts and networking only for a trusted file; the preview remains isolated from DSH. Relative assets may not work. Clicking a document link is an explicit navigation.
-- Editor actions do not jump to line/column positions. Save uses browser download behavior. The plugin needs the graphical / Web UI.
+- Rows such as Open in sidebar and Download are DSH's own actions: DSH runs them, reports the result and decides whether they are available. Open in default application is greyed out when DSH finds no default application for the file type, and Show in folder when the client cannot reach the local desktop.
+- Editor actions do not jump to line/column positions; a reference with line numbers can be located with **Open in sidebar**. Save uses browser download behavior. The plugin needs the graphical / Web UI.
 
 <details>
 <summary>FAQ</summary>
+
+**Are Open in sidebar and Download from the plugin?** They are DSH's own actions. From DSH 0.2.2 the plugin places them in the same menu as its own rows, one row per meaning; DSH runs them and reports the result.
 
 **Why the native menu?** Plain text, editable fields and unverified guessed paths retain it. Failed explicit references show a reason and retry action.
 
@@ -117,9 +126,9 @@ Use **Project and feedback** at the bottom of settings to visit this plugin's Gi
 
 | GitHub archives | npm | Combined |
 |---:|---:|---:|
-| [623](https://api.github.com/repos/jidekaixin2dian/dsh-file-actions/releases?per_page=100) | [2,255](https://api.npmjs.org/downloads/point/2026-10-23:2026-11-04/@jidekaixin2dian%2Fdsh-file-actions) | **2,878 requests** |
+| [1,353](https://api.github.com/repos/jidekaixin2dian/dsh-file-actions/releases?per_page=100) | [5,911](https://api.npmjs.org/downloads/point/2026-10-23:2026-12-12/@jidekaixin2dian%2Fdsh-file-actions) | **7,264 requests** |
 
-Snapshot: 2026-11-06; npm data through 2026-11-04. GitHub counts installation archives; npm excludes `0.0.0-stage`. Includes repeat installs and automation, not unique users.
+Snapshot: 2026-12-13; npm data through 2026-12-12. GitHub counts installation archives; npm covers every published version. Includes repeat installs and automation, not unique users.
 
 [Development and verification](https://github.com/jidekaixin2dian/dsh-file-actions/blob/main/docs/development.md) · [Security](SECURITY.md) · [Issues](https://github.com/jidekaixin2dian/dsh-file-actions/issues)
 

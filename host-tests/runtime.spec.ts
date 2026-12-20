@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { chromium } from '@playwright/test'
 import { expect, it } from 'vitest'
 import { listenSafe } from './server.ts'
+import { remoteMethods } from './fixtures/host-contract.ts'
 import { openWorkspace, signal } from 'host-source/packages/api/workspace-files/tests/harness.ts'
 
 it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, unload and cache cleanup', async () => {
@@ -11,6 +12,7 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
   const endpoint = host.endpoint({ maxBytes: 2 * 1024 * 1024, maxFileBytes: 32 * 1024 * 1024 })
   const project = process.env.DFA_PROJECT!
   const client = fs.readFileSync(path.join(project, 'lib/client.js'), 'utf8')
+  const remotes = remoteMethods()
   const calls: Array<{ id: string; path: string; op: string }> = []
   const fixtureErrors: string[] = []
   const outbound: string[] = []
@@ -50,11 +52,14 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
             if(value.ok && op==='readBytes') value.value.data = new Uint8Array(value.value.data);
             return value;
           };
-          window.ctx = { effect(fn) { window.cleanup = fn() },
+          // Application lookup lives where the pinned Host declares it, as in the product.
+          const desktopFiles = ${remotes.desktopFiles ? '{applications: async () => ({ok:true,value:[]})}' : 'undefined'};
+          window.ctx = { effect(fn) { window.cleanup = fn() }, get(name) { return name === 'remote.desktopFiles' ? desktopFiles : undefined },
             sessions: {list: {getSnapshot: () => ({byId: {
               active: {id:'active',cwd:${JSON.stringify(fs.realpathSync.native(host.workspace))},retainedBy:{mainView:1}},
               other: {id:'other',cwd:${JSON.stringify(fs.realpathSync.native(host.workspace))}}
-            }})}}, remote: {session: {workspacePathApplications: async () => ({ok:true,value:[]})},
+            }})}}, remote: {session: {${remotes.session?.includes('workspacePathApplications') ? 'workspacePathApplications: async () => ({ok:true,value:[]})' : ''}},
+              ${remotes.desktopFiles ? 'desktopFiles,' : ''}
               workspaceFiles: Object.fromEntries(['stat','list','readBytes'].map(op => [op, (...args)=>rpc(op,...args)]))}
           }; plugin.apply(ctx);
           </script></body></html>`)
@@ -67,7 +72,8 @@ it('real WorkspaceFiles and browser cover resource identity, sandbox isolation, 
       // This fixture serves only its known synthetic files, never arbitrary paths.
       // Windows runners may expose a short TEMP spelling (RUNNER~1) while the
       // Host returns its canonical long path. Compare filesystem identities.
-      if (!['active', 'other'].includes(args.id) || path.dirname(fs.realpathSync.native(args.path)) !== fs.realpathSync.native(host.workspace)
+      const candidate = path.resolve(host.workspace, args.path)
+      if (!['active', 'other'].includes(args.id) || path.dirname(fs.realpathSync.native(candidate)) !== fs.realpathSync.native(host.workspace)
         || !['preview.html','note.txt','large.txt','image.svg'].includes(path.basename(args.path))) throw new Error('fixture path rejected')
       calls.push(args)
       if (pending && args.op === 'stat') { pending = false; await new Promise<void>(resolve => { release = resolve }) }

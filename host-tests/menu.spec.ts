@@ -24,6 +24,71 @@ it('a mismatched gateway marker keeps desktop actions on a narrow page', async (
   } finally { await fixture.dispose() }
 })
 
+it('one menu can add a file or a verified excerpt to the active draft', async () => {
+  const fixture = await menuFixture({ state: { draft: true } })
+  const { page } = fixture
+  try {
+    await page.locator('#note').evaluate(el => { el.dataset.fileActionsPath = 'notes draft.txt' })
+    await page.locator('#note').click({ button: 'right' })
+    const add = page.locator('[data-dfa-item="addToDraft"]')
+    await browserExpect(add).toContainText('Add file reference to draft')
+    await add.click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.references)).toEqual([
+      { source: 'reference', ref: '@"/workspace/notes draft.txt"', clipboardText: '@"/workspace/notes draft.txt"', label: 'notes draft.txt', appearance: 'file' },
+    ])
+    await page.locator('#reference').evaluate(el => { el.textContent = 'note.txt#L2-L3' })
+    await page.locator('#reference').click({ button: 'right' })
+    await browserExpect(add).toContainText('Quote excerpt in draft')
+    await page.locator('[data-dfa-item="referencePreview"]').click()
+    const preview = page.getByRole('dialog', { name: 'View reference context' })
+    await browserExpect(preview).toBeVisible()
+    await preview.getByRole('button', { name: 'Quote excerpt in draft' }).click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.quotes)).toMatchObject([
+      { text: ['/workspace/note.txt#L2-L3', '', '```', 'beta\r\ngamma', '```'].join('\n'),
+        summary: { title: 'note.txt', body: 'beta\r\ngamma' } },
+    ])
+    expect(await page.evaluate(() => (window as any).calls.draftFocused)).toBe(true)
+    await page.locator('#preview [data-textpreview-path]').click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-item="copyPath"]')).toBeVisible()
+    await browserExpect(add).toHaveCount(0)
+    await page.locator('#reference').evaluate(el => {
+      const childChat = document.createElement('section')
+      childChat.dataset.conversationSession = 'other'
+      el.after(childChat)
+      childChat.append(el)
+    })
+    await page.locator('#reference').click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-item="referencePreview"]')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.requests.at(-1))).toEqual({ id: 'other', path: 'note.txt' })
+    await browserExpect(add).toHaveCount(0)
+  } finally { await fixture.dispose() }
+})
+
+it('a pending excerpt never changes a draft after the editor changes or the menu closes', async () => {
+  const fixture = await menuFixture({ state: { draft: true, delayRead: true } })
+  const { page } = fixture
+  try {
+    const reference = page.locator('#reference')
+    await reference.evaluate(el => { el.textContent = 'note.txt#L2' })
+    const quote = page.locator('[data-dfa-item="addToDraft"]')
+    await reference.click({ button: 'right' })
+    await quote.click()
+    await expect.poll(() => page.evaluate(() => typeof (window as any).releaseRead)).toBe('function')
+    await page.evaluate(() => {
+      const w = window as any
+      w.state.draftRev = 2
+      w.releaseRead()
+      w.releaseRead = undefined
+    })
+    await expect.poll(() => page.evaluate(() => (window as any).toastLog)).toContain('The draft changed. Select the reference again.')
+    await quote.click()
+    await expect.poll(() => page.evaluate(() => typeof (window as any).releaseRead)).toBe('function')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => page.evaluate(() => (window as any).state.readAborted)).toBe(true)
+    expect(await page.evaluate(() => (window as any).calls.quotes || [])).toEqual([])
+  } finally { await fixture.dispose() }
+})
+
 it('application search keeps cursor editing and IME confirmation inside the input', async () => {
   const fixture = await menuFixture()
   const { page } = fixture
@@ -562,7 +627,7 @@ it('failed application opens invalidate associations without retrying the action
     await page.evaluate(() => {
       const w = window as any
       w.apps = [{ id: 'cursor', name: 'Cursor' }]
-      w.ctx.remote.session.openWorkspacePath = async request => { w.calls.opens.push(request); return { ok: false } }
+      w.failOpens()
     })
     await page.locator('[data-dfa-item="editor"]').click()
     await browserExpect.poll(() => page.evaluate(() => (window as any).toastLog)).toContain('Open failed')
@@ -799,6 +864,8 @@ it('glass surfaces follow the wallpaper plugin gate', async () => {
   const fixture = await menuFixture({ storage: { 'dsh-file-actions.settings.v1': JSON.stringify({ glass: 'on' }) } })
   const { page } = fixture
   try {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
     await page.evaluate(() => {
       document.body.setAttribute('data-we-glass-floaters', '')
       const root = document.documentElement.style
@@ -813,6 +880,8 @@ it('glass surfaces follow the wallpaper plugin gate', async () => {
     expect(await page.evaluate(() => document.documentElement.dataset.dfaGlass)).toBe('on')
     const filter = await menu.evaluate(el => getComputedStyle(el).backdropFilter || (getComputedStyle(el) as any).webkitBackdropFilter)
     expect(filter).toContain('blur')
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
+    await browserExpect(menu).toHaveCSS('backdrop-filter', 'none')
   } finally { await fixture.dispose() }
 })
 
@@ -827,5 +896,54 @@ it('glass can be switched off and the menu stays opaque', async () => {
     expect(await page.evaluate(() => document.documentElement.dataset.dfaGlass)).toBe('off')
     const filter = await menu.evaluate(el => getComputedStyle(el).backdropFilter || (getComputedStyle(el) as any).webkitBackdropFilter)
     expect(filter === 'none' || filter === '').toBe(true)
+  } finally { await fixture.dispose() }
+})
+
+it('relative directory actions use the projected root and preview labels keep their owning Session', async () => {
+  const fixture = await menuFixture({ state: {
+    workingDirectory: '/current', exists: ['/current/note.txt', '/other/notes.txt'],
+    dirs: { '/workspace/sub': [], '/current/sub': [] },
+  } })
+  const { page } = fixture
+  try {
+    await page.evaluate(() => {
+      const w = window as any
+      w.copied = []
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => w.copied.push(text) } })
+    })
+    await page.locator('#sub').click({ button: 'right' })
+    await page.locator('[data-dfa-item="copyPath"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).copied)).toEqual(['/current/sub'])
+    await page.locator('#preview [data-textpreview-path]').click({ button: 'right' })
+    await page.locator('[data-dfa-item="open"]').click()
+    await expect.poll(() => page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/other/notes.txt' }])
+    expect(await page.evaluate(() => (window as any).calls.requests)).toContainEqual({ id: 'other', path: 'notes.txt' })
+  } finally { await fixture.dispose() }
+})
+
+it('a document preview uses its exact filename and never substitutes a different file', async () => {
+  const fixture = await menuFixture({ state: {
+    exists: ['/other/notes.txt', '/other/notes.txt#L13', '/other/archive/docs/notes.txt'],
+    dirs: { '/other': [{ type: 'directory', name: 'archive' }],
+      '/other/archive': [{ type: 'directory', name: 'docs' }],
+      '/other/archive/docs': [{ type: 'file', name: 'notes.txt' }] },
+  } })
+  const { page } = fixture
+  try {
+    const preview = page.locator('#preview')
+    const label = preview.locator('[data-textpreview-path]')
+    await preview.evaluate(el => el.setAttribute('data-textpreview-url', 'dsh-resource://file/session/other/notes.txt%23L13'))
+    await label.evaluate(el => el.setAttribute('title', '/other/notes.txt#L13'))
+    await label.click({ button: 'right' })
+    await page.locator('[data-dfa-item="open"]').click()
+    expect(await page.evaluate(() => (window as any).calls.opens)).toEqual([{ path: '/other/notes.txt#L13' }])
+    await preview.evaluate(el => el.setAttribute('data-textpreview-url', 'dsh-resource://file/session/other/docs/notes.txt'))
+    await label.evaluate(el => el.setAttribute('title', '/other/docs/notes.txt'))
+    await label.click({ button: 'right' })
+    await browserExpect(page.locator('[data-dfa-menu]')).toContainText('File not found')
+    const calls = await page.evaluate(() => (window as any).calls)
+    expect(calls.requests).toContainEqual({ id: 'other', path: '/other/docs/notes.txt' })
+    expect(calls.requests).not.toContainEqual({ id: 'other', path: '/other/archive/docs/notes.txt' })
+    expect(calls.opens).toEqual([{ path: '/other/notes.txt#L13' }])
   } finally { await fixture.dispose() }
 })
